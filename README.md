@@ -191,15 +191,8 @@ Naudojamos Hardhat bandomosios paskyros: #0 savininkas (jis ir įdiegia sutartį
 - netinkamus duomenis, veiksmų tvarką ir pakartotinius veiksmus;
 - lėšų apskaitą ir dvigubą atsiėmimą.
 
-## 11. DI naudojimas, šaltiniai ir autoriaus indėlis
 
-**DI.** v0.1 modelio projektas, sutartis, testai, scenarijai ir šis README parengti su Claude (Anthropic, modelis Claude Opus 5.5) pagal užduoties aprašymą.
-
-**Autoriaus indėlis.** `[Aprašyti savais žodžiais: ką patikrinai, pakeitei, kokius sprendimus priėmei]`
-
-**Šaltiniai.** Užduoties aprašymas (VU, 2026). Naudotos bibliotekos išvardytos `package.json`. Kodas iš kitų projektų neperimtas.
-
-## 12. Versijos
+## 11. Versijos
 
 - **v0.1** – modelis, sutartis, diegimas, testai
 - v0.2 – DApp su MetaMask (planuojama)
