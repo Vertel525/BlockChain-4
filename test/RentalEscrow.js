@@ -1,5 +1,6 @@
 import { expect } from "chai";
 import { network } from "hardhat";
+import { ACTIONS, availableActions, canRequest } from "../app/src/rules.js";
 
 const { ethers, networkHelpers } = await network.create();
 const { time, loadFixture } = networkHelpers;
@@ -445,6 +446,97 @@ describe("RentalEscrow", function () {
       const { escrow, renter } = await loadFixture(listed);
       await expect(renter.sendTransaction({ to: await escrow.getAddress(), value: 1n }))
         .to.revert(ethers);
+    });
+  });
+
+  describe("Kenkėjiškas gavėjas", function () {
+    async function attacked() {
+      const ctx = await requested();
+      const attacker = await ethers.deployContract("ReentrantRenter", [await ctx.escrow.getAddress()]);
+      await ctx.escrow.connect(ctx.owner).listItem("Dronas", PRICE, DEPOSIT, 5, ctx.arbiter.address);
+      await attacker.requestAndCancel(2, 1, { value: PRICE + DEPOSIT });
+      return { ...ctx, attacker };
+    }
+
+    it("pakartotinis įėjimas per withdraw svetimų lėšų nepaima", async function () {
+      const { escrow, attacker } = await loadFixture(attacked);
+      await attacker.withdraw();
+      expect(await attacker.attempts()).to.equal(1n);
+      expect(await attacker.reentrySucceeded()).to.equal(false);
+      expect(await ethers.provider.getBalance(await attacker.getAddress())).to.equal(PRICE + DEPOSIT);
+      expect(await escrow.totalLocked()).to.equal(TOTAL);
+      await expectSolvent(escrow);
+    });
+
+    it("gavėjui nepriėmus ETH, jo likutis išlieka, o kiti atsiima savo", async function () {
+      const { escrow, renter, attacker } = await loadFixture(attacked);
+      await attacker.setAcceptsEther(false);
+      await expect(attacker.withdraw()).to.be.revertedWithCustomError(escrow, "TransferFailed");
+      expect(await escrow.pendingWithdrawals(await attacker.getAddress())).to.equal(PRICE + DEPOSIT);
+      await escrow.connect(renter).cancelRequest(1);
+      await escrow.connect(renter).withdraw();
+      await expectSolvent(escrow);
+    });
+  });
+
+  describe("DApp rodomi veiksmai sutampa su sutarties taisyklėmis", function () {
+    const fixtures = { requested, approved, active, returned, claimed, disputed };
+    const extraArgs = {
+      openClaim: [CLAIM, "X"],
+      claimNotReturned: ["X"],
+      disputeClaim: ["X"],
+      resolveDispute: [0n],
+    };
+
+    async function expectSameRules(ctx) {
+      const rental = { ...(await ctx.escrow.getRental(ID)).toObject() };
+      rental.state = Number(rental.state);
+      const item = (await ctx.escrow.getItem(ID)).toObject();
+      const { timestamp } = await ethers.provider.send("eth_getBlockByNumber", ["pending", false]);
+      const now = BigInt(timestamp);
+      for (const role of ["owner", "renter", "arbiter", "stranger"]) {
+        const shown = availableActions(item, rental, ctx[role].address, now).map(({ name }) => name);
+        for (const { name } of ACTIONS) {
+          const accepted = await ctx.escrow
+            .connect(ctx[role])[name].staticCall(ID, ...(extraArgs[name] ?? []))
+            .then(() => true, () => false);
+          expect(shown.includes(name), `${role}: ${name}`).to.equal(accepted);
+        }
+      }
+    }
+
+    for (const [name, fixture] of Object.entries(fixtures)) {
+      it(`būsena „${name}“: iki termino, po jo ir gerokai vėliau`, async function () {
+        const ctx = await loadFixture(fixture);
+        await expectSameRules(ctx);
+        if (name === "requested") return;
+        await passDeadline(ctx.escrow);
+        await expectSameRules(ctx);
+        await time.increase(3n * DAY);
+        await expectSameRules(ctx);
+      });
+    }
+
+    it("užbaigta ir atšaukta nuoma veiksmų nebeturi", async function () {
+      const completed = await loadFixture(returned);
+      await completed.escrow.connect(completed.owner).confirmReturn(ID);
+      await expectSameRules(completed);
+      const cancelled = await loadFixture(requested);
+      await cancelled.escrow.connect(cancelled.renter).cancelRequest(ID);
+      await expectSameRules(cancelled);
+    });
+
+    it("mygtukas „Nuomotis“ rodomas tik tam, kas gali nuomotis", async function () {
+      for (const fixture of [listed, requested]) {
+        const ctx = await loadFixture(fixture);
+        const item = (await ctx.escrow.getItem(ID)).toObject();
+        for (const role of ["owner", "renter", "arbiter", "stranger"]) {
+          const accepted = await ctx.escrow
+            .connect(ctx[role]).requestRental.staticCall(ID, DAYS, { value: TOTAL })
+            .then(() => true, () => false);
+          expect(canRequest(item, ctx[role].address), role).to.equal(accepted);
+        }
+      }
     });
   });
 });
