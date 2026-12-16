@@ -287,22 +287,140 @@ Sutartis atmeta pašalinės paskyros veiksmą:
 - sąsajos ir sutarties atitikimą: kiekvienoje būsenoje kiekvienam vaidmeniui rodomi lygiai tie veiksmai, kuriuos sutartis leidžia;
 - DI peržiūros radinius (`test/ReviewFindings.js`).
 
-
 ### Rankiniai, su MetaMask
 
 | # | Veiksmas | Laukiamas rezultatas | Rezultatas |
 |---|---|---|---|
-| 1 | Prijungti MetaMask, kai pasirinktas kitas tinklas | Rodomas įspėjimas, perjungus matomas `Hardhat Local (31337)` | 
-| 2 | #1 pateikia užklausą, #0 patvirtina, #1 patvirtina gavimą ir pažymi grąžinimą, #0 patvirtina grąžinimą | Būsena „Užbaigta“ |
-| 3 | #0 ir #1 atsiima pinigus | Abu gauna savo dalį, pranešimas apie priskirtą sumą dingsta |
-| 4 | #1 pateikia užklausą ir ją atšaukia | Būsena „Atšaukta“, visa suma priskirta nuomininkui |
-| 5 | Pretenzija, ginčas ir arbitro (#2) sprendimas | Užstatas padalijamas pagal sprendimą | `
-| 6 | Pakeisti paskyrą MetaMask, kai atidarytas nuomos puslapis | Paskyra ir galimi veiksmai atsinaujina | 
-| 7 | MetaMask lange atmesti transakciją | „Veiksmas atšauktas piniginėje. Niekas nepasikeitė.“
-| 8 | Su #3 įjungti neleistinus veiksmus ir bandyti patvirtinti užklausą | „Sutartis veiksmą atmetė: ši paskyra neturi teisės…“ |
+| 1 | Prijungti MetaMask, kai pasirinktas kitas tinklas | Rodomas įspėjimas, perjungus matomas `Hardhat Local (31337)` | `Pavyko` |
+| 2 | #1 pateikia užklausą, #0 patvirtina, #1 patvirtina gavimą ir pažymi grąžinimą, #0 patvirtina grąžinimą | Būsena „Užbaigta“ | `Pavyko` |
+| 3 | #0 ir #1 atsiima pinigus | Abu gauna savo dalį, pranešimas apie priskirtą sumą dingsta | `Pavyko`  |
+| 4 | #1 pateikia užklausą ir ją atšaukia | Būsena „Atšaukta“, visa suma priskirta nuomininkui | `Pavyko` |
+| 5 | Pretenzija, ginčas ir arbitro (#2) sprendimas | Užstatas padalijamas pagal sprendimą | `Pavyko` |
+| 6 | Pakeisti paskyrą MetaMask, kai atidarytas nuomos puslapis | Paskyra ir galimi veiksmai atsinaujina | `Pavyko` |
+| 7 | MetaMask lange atmesti transakciją | „Veiksmas atšauktas piniginėje. Niekas nepasikeitė.“ | `Pavyko` |
+| 8 | Su #3 įjungti neleistinus veiksmus ir bandyti patvirtinti užklausą | „Sutartis veiksmą atmetė: ši paskyra neturi teisės…“ | `Pavyko` |
 
 
-## 12. Versijos
+## 12. DI peržiūra: v0.2 ir v0.3 palyginimas
+
+Tobulintos trys kryptys: sutarties logika, sąsajos pranešimai ir duomenų skaitymas. Įrankis, užklausos ir peržiūros eiga aprašyti faile [docs/di-zurnalas.md](docs/di-zurnalas.md).
+
+### Priimti pasiūlymai
+
+| # | v0.2 problema | v0.3 sprendimas | Kuo pagrįsta |
+|---|---|---|---|
+| 1 | Daikto negrąžinęs nuomininkas užginčija pretenziją. Jei arbitras nesprendžia, jis atgauna **visą** užstatą, nors vėluojantis, bet grąžinimą pažymėjęs nuomininkas mokestį sumoka | `claimNotReturned` iškart priskiria savininkui 2 dienų mokestį, o pretenzija reiškiama į likusią dalį | Testas: v0.2 savininkas gauna 0,15 ETH, v0.3 – 0,25 ETH |
+| 2 | Pareikštos pretenzijos savininkas nebegali atšaukti, net jei daiktas rastas ar susitarta | Nauja funkcija `cancelClaim` | Testai: teisės, abi būsenos, lėšų paskirstymas |
+| 3 | Sąsaja rašo „Dabar tavo veiksmo nereikia“, bet nepasako, kieno eilė. Pastebėta bandant priimti sprendimą su paskyra, kuri tuo metu to negalėjo | Rodoma, kuris dalyvis ir adresas turi veikti, o arbitrui – kada ateis jo eilė | Testas: nurodytas dalyvis visada turi leistiną veiksmą |
+| 4 | Kas 3 s iš naujo nuskaitomi visi duomenys, net jei naujo bloko nebuvo | Duomenys skaitomi iš naujo tik pasikeitus blokui arba paskyrai | Matavimas `npm run rpc-count` |
+
+1 pataisos mokestis skaičiuojamas tik už 2 papildomas dienas, o ne už visą vėlavimą. Priešingu atveju savininkas, delsdamas pranešti, pats jį didintų.
+
+![Arbitras mato, ko laukiama](docs/laukiama.png)
+
+### Atmesti pasiūlymai
+
+| Pasiūlymas | Kodėl atmestas |
+|---|---|
+| Pridėti `ReentrancyGuard` | `withdraw` likutį nunulina prieš pervedimą. Testas su `ReentrantRenter` rodo, kad pakartotinis įėjimas nieko negauna, todėl apsauga tik didintų gas |
+| Lėšas dalyviams siųsti automatiškai | Vienas ETH nepriimantis gavėjas sustabdytų ir kito dalyvio išmoką |
+| Ginčą, kurio arbitras neišsprendė, dalyti per pusę | Savininkui apsimokėtų reikšti nepagrįstas pretenzijas |
+| Patvirtintą arbitrų sąrašą valdyti administratoriui | Atsirastų centrinis dalyvis, kuriuo reikėtų pasitikėti. Riba aprašyta 6 skyriuje |
+
+### Palyginimas
+
+Abiem versijoms naudoti tie patys testų failai, o RPC matavimui – naujai paleistas tinklas, `deploy:local` ir `demo:local`.
+
+| Rodiklis | v0.2 | v0.3 | Vertinimas |
+|---|---|---|---|
+| Ankstesni testai (`RentalEscrow.js`) | 54 iš 54 | 54 iš 54 | Nepasikeitė |
+| Radinių testai (`ReviewFindings.js`) | 0 iš 8 | 8 iš 8 | Pagerėjo |
+| RPC užklausos per 10 atnaujinimų be naujų blokų | 105 | 34 | Pagerėjo |
+| `claimNotReturned` gas (vidurkis) | 60 060 | 84 944 | Pablogėjo |
+| `requestRental` gas (vidurkis) | 192 544 | 192 566 | Beveik nepasikeitė |
+| Sutarties kodo dydis, baitais | 9 311 | 9 744 | Pablogėjo |
+
+Dalis radinių testų tikrina funkcijas, kurių v0.2 neturėjo, todėl 0 iš 8 reiškia trūkstamą elgseną, o ne aštuonias atskiras klaidas.
+
+**Išvada.** Svarbiausia nauda – ištaisyta sutarties logika: daikto negrąžinęs nuomininkas mokesčio už vėlavimą nebeišvengia. Sąsaja aiškiau parodo, ko laukiama, ir mažiau apkrauna tinklą. Už tai sumokėta didesne sutartimi ir brangesniu `claimNotReturned`, nes jis papildomai įrašo mokestį. Ši funkcija kviečiama retai, todėl pabrangimas priimtinas. Riba lieka: arbitrui tylint, ginčytina užstato dalis grąžinama nuomininkui, net jei jis daikto negrąžino.
+
+**Autoriaus vertinimas.** `[Savais žodžiais: su kuriais sprendimais sutinki ir kodėl, ką patikrinai pats]`
+
+### Kaip pakartoti
+
+```bash
+git worktree add ../nuoma-v0.2 v0.2
+cp test/ReviewFindings.js ../nuoma-v0.2/test/
+cp scripts/rpc-count.js ../nuoma-v0.2/scripts/
+cd ../nuoma-v0.2
+npm ci
+npx hardhat test test/RentalEscrow.js --gas-stats
+npx hardhat test test/ReviewFindings.js
+```
+
+RPC matavimui kiekvienoje versijoje iš naujo paleisti `npm run node`, tada `npm run deploy:local`, `npm run demo:local` ir `node scripts/rpc-count.js`.
+
+## 13. Transakcijų ir gas analizė
+
+**Sąlygos.** Vietinis Hardhat tinklas (chain ID 31337), sutarties versija v0.3, Solidity 0.8.28 su optimizatoriumi (200). Naujai paleistame tinkle įvykdytas fiksuotas scenarijus `scripts/gas-scenario.js`: 3 dienų fotoaparato nuoma su pretenzija ir ginču, abiejų šalių atsiėmimas, tada antra užklausa ir jos atšaukimas. `gasUsed` paimtas iš patvirtintų transakcijų kvitų (receipts), o ne iš gas limit.
+
+```bash
+npm run node            # 1 terminalas
+npm run deploy:local    # 2 terminalas
+npm run gas:scenario
+npm run gas:report
+```
+
+`npm run gas:report` parodo visas sutarčiai siųstas transakcijas, taip pat ir atliktas per DApp su MetaMask.
+
+| Veiksmas / funkcija | Kokius duomenis keičia | gasUsed |
+|---|---|---|
+| Pateikti užklausą / `requestRental` (pirma) | Sukuria nuomą, užima daiktą, padidina skaitiklį ir `totalLocked`: 7 nauji saugyklos įrašai | 194 276 |
+| Pateikti užklausą / `requestRental` (antra) | Tas pats, bet skaitiklis jau nebe nulis: 6 nauji įrašai ir 1 pakeitimas | 177 176 |
+| Patvirtinti užklausą / `approveRequest` | Būsena ir terminas: 1 pakeistas įrašas | 33 292 |
+| Patvirtinti gavimą / `confirmPickup` | Būsena ir terminas: 1 pakeistas įrašas | 29 447 |
+| Pareikšti pretenziją / `openClaim` | Pretenzijos suma (naujas įrašas), būsena ir terminas (pakeistas) | 62 646 |
+| Priimti sprendimą / `resolveDispute` | Užbaigia nuomą, priskiria lėšas abiem šalims: 3 nauji įrašai, 1 pakeistas, 2 nunulinti | 114 943 |
+| Atsiimti / `withdraw` (savininkas) | Nunulina savo likutį, sumažina `totalPending`, perveda ETH | 35 082 |
+| Atšaukti užklausą / `cancelRequest` | Atlaisvina daiktą, priskiria visą sumą nuomininkui: 2 nauji įrašai, 1 pakeistas, 2 nunulinti | 81 358 |
+
+### Kodėl skiriasi
+
+- **Brangiausia yra nauja saugykla.** Kiekviena transakcija kainuoja bent 21 000 gas. Reikšmės įrašymas į tuščią (nulinę) vietą kainuoja apie 22 100, o jau esančios pakeitimas – apie 5 000. Todėl `requestRental`, kuriantis 7 įrašus, yra brangiausias, o `approveRequest`, keičiantis vieną, pigus.
+- **Pirma ir antra užklausa.** Skirtumas lygiai 17 100 gas (194 276 − 177 176): `rentalCount` pirmą kartą keičiasi iš 0 į 1, o antrą – iš 1 į 2.
+- **Duomenų pakavimas.** Nuomininko adresas, būsena, dienos ir terminas telpa į vieną 32 baitų saugyklos įrašą, todėl būsena ir terminas pakeičiami vienu įrašymu.
+- **Tekstas.** Pretenzijos priežastis į saugyklą nerašoma, tik į įvykį. Saugykloje kiekvienas 32 baitų gabalas kainuotų apie 22 100 gas.
+- **Nunulinimas.** Išvalius saugyklos įrašą, dalis gas grąžinama. Dėl to `withdraw` pigus, nors ir perveda ETH.
+
+### Mokestis ir pervedama suma
+
+Pirma `requestRental` transakcija:
+
+| | wei | ETH |
+|---|---|---|
+| `gasUsed` × `effectiveGasPrice` = 194 276 × 750 625 739 | 145 828 566 069 964 | 0,000145828566069964 |
+| Pervesta sutarčiai (`value`) | 650 000 000 000 000 000 | 0,65 |
+| **Nuomininko balansas sumažėjo** | 650 145 828 566 069 964 | 0,650145828566069964 |
+
+Tai du atskiri dalykai. 0,65 ETH yra nuoma ir užstatas: juos saugo sutartis, ir atšaukus užklausą jie grąžinami. Mokestis sumokamas už tinklo darbą ir negrąžinamas net atšaukus užklausą. Jis nepriklauso nuo to, kiek ETH pervedama.
+
+Vietinio tinklo gas kaina sąlyginė, todėl mokesčio suma neparodo, kiek tai kainuotų pagrindiniame tinkle, o paties `gasUsed` gas kaina nekeičia.
+
+### Skaitymas per `eth_call`
+
+DApp nuomos duomenis skaito `getRental(1)` per `eth_call`:
+
+| | `eth_call`: `getRental` | Transakcija: `approveRequest` |
+|---|---|---|
+| Naujas blokas | Ne (14 → 14) | Taip |
+| Paskyros nonce | Nesikeičia (7 → 7) | Padidėja vienetu |
+| Parašas piniginėje | Nereikia | Reikia |
+| Pakeitimai grandinėje | Nėra | Pasikeičia būsena ir terminas, užregistruojamas įvykis |
+| Siuntėjo mokestis | 0 wei | `gasUsed` × `effectiveGasPrice` |
+
+Mazgas `getRental` kodą vis tiek įvykdo: kaip transakcija jis sunaudotų apie 35 567 gas. Tačiau `eth_call` įvykdomas tik viename mazge, nesiunčiamas į tinklą ir neįtraukiamas į bloką, o rezultatas tiesiog grąžinamas klausiančiajam. Kadangi bloke nieko neįrašoma, nėra ir už ką imti tinklo mokesčio. Tuo pačiu būdu DApp prieš atidarydama MetaMask patikrina, ar sutartis veiksmą priimtų.
+
+## 14. Versijos
 
 - **v0.1** – modelis, sutartis, diegimas, testai
 - **v0.2** – DApp su MetaMask, papildyti testai
