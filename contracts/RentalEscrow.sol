@@ -81,6 +81,7 @@ contract RentalEscrow {
     event PickupConfirmed(uint256 indexed rentalId, uint64 dueAt);
     event ReturnDeclared(uint256 indexed rentalId, uint256 lateFee, uint64 inspectionDeadline);
     event ClaimOpened(uint256 indexed rentalId, uint256 amount, string reason, uint64 responseDeadline);
+    event ClaimCancelled(uint256 indexed rentalId);
     event ClaimDisputed(uint256 indexed rentalId, string response, uint64 arbitrationDeadline);
     event DisputeResolved(uint256 indexed rentalId, address indexed arbiter, uint256 awardedToOwner);
     event RentalCompleted(uint256 indexed rentalId, uint256 ownerAmount, uint256 renterAmount);
@@ -241,7 +242,26 @@ contract RentalEscrow {
         uint64 graceEnd = rental.deadline + RETURN_GRACE_PERIOD;
         if (block.timestamp <= graceEnd) revert DeadlineNotReached(graceEnd);
 
-        _openClaim(rentalId, rental, rental.deposit, reason);
+        uint256 fee = _items[rental.itemId].pricePerDay * (RETURN_GRACE_PERIOD / 1 days);
+        rental.lateFee = fee > rental.deposit ? rental.deposit : fee;
+        uint256 remaining = rental.deposit - rental.lateFee;
+
+        if (remaining == 0) {
+            _complete(rentalId, rental, rental.lateFee);
+        } else {
+            _openClaim(rentalId, rental, remaining, reason);
+        }
+    }
+
+    function cancelClaim(uint256 rentalId) external {
+        Rental storage rental = _existingRental(rentalId);
+        _onlyOwner(rental);
+        if (rental.state != RentalState.ClaimOpened && rental.state != RentalState.Disputed) {
+            revert InvalidState(rental.state);
+        }
+
+        emit ClaimCancelled(rentalId);
+        _complete(rentalId, rental, rental.lateFee);
     }
 
     function acceptClaim(uint256 rentalId) external {
