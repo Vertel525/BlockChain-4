@@ -1,8 +1,8 @@
 # Įrangos nuoma su užstatu
 
-Blokų grandinių technologijos, 4-oji praktinė užduotis. **Versija: v0.1** (modelis, išmanioji sutartis, testai).
+Blokų grandinių technologijos, 4-oji praktinė užduotis. **Versija: v0.2** (išmanioji sutartis, DApp su MetaMask, testai).
 
-Autorius (-iai): `[vardas pavardė, grupė]`
+Autorius (-iai): Matas Vertelis
 
 ## 1. Problema
 
@@ -155,52 +155,152 @@ Kiekvienas būsenos pokytis užregistruojamas įvykiu, pavyzdžiui, `RentalAppro
 
 ## 9. Paleidimas
 
-Reikia Node.js 22.13 ar naujesnės versijos (tikrinta su 22.23.5). Kitos versijos: Hardhat 3.25.0, Solidity 0.8.28, ethers 6.17.0.
+Reikia:
+
+- Node.js 22.13 ar naujesnės versijos (tikrinta su 22.23.5);
+- naršyklės su MetaMask plėtiniu.
+
+Kitos versijos: Hardhat 3.25.0, Solidity 0.8.28, ethers 6.17.0, Vite 8.4.4.
+
+### Komandos
 
 ```bash
 npm ci
 npm test
 ```
 
-Diegimas vietiniame tinkle:
-
 ```bash
-# 1 terminalas: tinklas (palikti veikiantį)
+# 1 terminalas: vietinis tinklas (palikti veikiantį)
 npm run node
 
-# 2 terminalas
-npm run deploy:local   # įdiegia sutartį ir paskelbia du daiktus
-npm run demo:local     # atlieka visą sėkmingą eigą ir vieną neleistiną veiksmą
+# 2 terminalas: sutarties diegimas, tada sąsaja
+npm run deploy:local
+npm run app
 ```
 
-- RPC adresas: `http://127.0.0.1:8545`, chain ID: `31337`
-- Sutarties adresas ir ABI įrašomi į `deployments/localhost.json`
-- Norint pradėti nuo pradinės būsenos, tinklą 1 terminale reikia sustabdyti (Ctrl+C), vėl paleisti ir pakartoti diegimą
+Sąsaja atidaroma adresu <http://localhost:5173>.
 
-Naudojamos Hardhat bandomosios paskyros: #0 savininkas (jis ir įdiegia sutartį), #1 nuomininkas, #2 arbitras, #3 pašalinis. Jų raktai vieši ir visiems vienodi, todėl tikrų lėšų į šias paskyras siųsti negalima.
+| | |
+|---|---|
+| RPC adresas | `http://127.0.0.1:8545` |
+| Chain ID | `31337` |
+| Tinklo pavadinimas | Hardhat Local |
+| Sutarties adresas ir ABI | `npm run deploy:local` įrašo į `app/public/deployment.json`, iš ten juos nuskaito sąsaja |
 
-## 10. Testai
+### MetaMask paruošimas
 
-`npm test` paleidžia 44 testus, visi sėkmingi. Jie apima:
+1. Susikurti atskirą naršyklės profilį su nauja MetaMask pinigine, kad bandomosios paskyros nesimaišytų su tikromis.
+2. Į MetaMask importuoti keturias paskyras, naudojant privačius raktus, kuriuos parodo `npm run node`:
+
+   | Paskyra | Vaidmuo |
+   |---|---|
+   | #0 | Savininkas (įdiegia sutartį ir paskelbia du daiktus) |
+   | #1 | Nuomininkas |
+   | #2 | Arbitras |
+   | #3 | Pašalinis |
+
+3. Sąsajoje paspausti „Prijungti MetaMask“ ir pažymėti **visas keturias** paskyras.
+4. Jei rodomas netinkamas tinklas, paspausti „Perjungti tinklą“. Jei tinklo piniginėje dar nėra, MetaMask pasiūlys jį pridėti.
+
+Šių paskyrų raktai vieši ir visiems vienodi, todėl **tikrų lėšų į jas siųsti negalima**.
+
+### Laiko persukimas
+
+Terminams patikrinti vietinio tinklo laiką galima pasukti į priekį, pavyzdžiui, 3 dienomis:
+
+```bash
+npm run time 3
+```
+
+### Pradžia nuo pradinės būsenos
+
+Sustabdyti `npm run node` (Ctrl+C), vėl jį paleisti ir pakartoti `npm run deploy:local`, tada atnaujinti puslapį. MetaMask gali prisiminti senus transakcijų numerius (nonce). Jei transakcija po to nepavyksta, MetaMask nustatymuose reikia išvalyti paskyros veiklos duomenis.
+
+Sutartį be naršyklės galima patikrinti komanda `npm run demo:local`.
+
+## 10. Sąsaja ir sutarties funkcijos
+
+| Veiksmas sąsajoje | Kas atlieka | Sutarties funkcija |
+|---|---|---|
+| Paskelbti daiktą | Bet kas (tampa savininku) | `listItem` |
+| Nebeskelbti / Skelbti vėl | Savininkas | `setItemListed` |
+| Nuomotis → Pateikti užklausą | Nuomininkas | `requestRental` (su ETH) |
+| Atšaukti užklausą | Nuomininkas | `cancelRequest` |
+| Patvirtinti / Atmesti užklausą | Savininkas | `approveRequest` / `rejectRequest` |
+| Patvirtinti gavimą | Nuomininkas | `confirmPickup` |
+| Pažymėti grąžinimą | Nuomininkas | `declareReturn` |
+| Patvirtinti grąžinimą | Savininkas | `confirmReturn` |
+| Pareikšti pretenziją | Savininkas | `openClaim` |
+| Pranešti, kad negrąžinta | Savininkas | `claimNotReturned` |
+| Sutikti su pretenzija / Ginčyti pretenziją | Nuomininkas | `acceptClaim` / `disputeClaim` |
+| Priimti sprendimą | Arbitras | `resolveDispute` |
+| Užbaigti pasibaigus terminui | Savininkas arba nuomininkas | `finalizeExpired` |
+| Atsiimti | Kam priskirta pinigų | `withdraw` |
+
+Duomenys skaitomi tiesiai iš tinklo per RPC, todėl matomi ir neprijungus piniginės. Būseną keičiantys veiksmai siunčiami per MetaMask.
+
+**Veiksmo eiga.** Prieš atidarydama MetaMask, sąsaja veiksmą patikrina per `eth_call`. Jei sutartis jį atmestų, iškart parodoma priežastis ir transakcija nesiunčiama. Jei ne, rodomi etapai: „Patvirtink MetaMask lange“, „Laukiama įrašymo į bloką“, „Įrašyta į grandinę“.
+
+**Neleistini veiksmai.** Paprastai rodomi tik tie mygtukai, kuriais paskyra gali pasinaudoti. Puslapio apačioje pažymėjus „Rodyti ir neleistinus veiksmus“, nuomos puslapyje rodomi visi. Taip galima įsitikinti, kad teises tikrina pati sutartis.
+
+### Ekranvaizdžiai
+
+Daiktų sąrašas:
+
+![Daiktų sąrašas](docs/daiktai.png)
+
+Nuoma su pareikšta pretenzija:
+
+![Nuomos puslapis su pretenzija](docs/nuoma.png)
+
+Sutartis atmeta pašalinės paskyros veiksmą:
+
+![Atmestas neleistinas veiksmas](docs/neleistinas.png)
+
+### Kodo struktūra
+
+| Failas | Paskirtis |
+|---|---|
+| `contracts/RentalEscrow.sol` | Išmanioji sutartis |
+| `contracts/test/ReentrantRenter.sol` | Kenkėjiškas gavėjas, naudojamas tik testuose |
+| `app/src/main.js` | Programos būsena, maršrutai ir transakcijų siuntimas |
+| `app/src/chain.js` | Duomenų ir įvykių skaitymas iš sutarties |
+| `app/src/wallet.js` | MetaMask prijungimas, tinklo ir paskyros pokyčiai |
+| `app/src/rules.js` | Kokius veiksmus rodyti pagal vaidmenį, būseną ir terminą |
+| `app/src/views.js`, `forms.js`, `dom.js` | Puslapiai ir formos |
+| `app/src/errors.js` | Klaidų vertimas į suprantamas žinutes |
+
+## 11. Testai
+
+### Automatiniai
+
+`npm test` paleidžia 54 testus, visi sėkmingi. Jie apima:
 
 - sėkmingą eigą nuo užklausos iki lėšų atsiėmimo;
 - atšaukimą, atmetimą ir visus `finalizeExpired` atvejus;
-- mokestį už vėlavimą ir jo ribas;
-- pretenzijas, ginčus ir arbitro sprendimo ribas;
+- mokestį už vėlavimą, pretenzijas, ginčus ir jų sumų ribas;
 - kiekvienos nuomos funkcijos teises, bandant ją kviesti visais neleistinais vaidmenimis;
 - netinkamus duomenis, veiksmų tvarką ir pakartotinius veiksmus;
-- lėšų apskaitą ir dvigubą atsiėmimą.
+- lėšų apskaitą, dvigubą atsiėmimą, pakartotinį įėjimą (reentrancy) ir gavėją, kuris nepriima ETH;
+- sąsajos ir sutarties atitikimą: kiekvienoje būsenoje kiekvienam vaidmeniui rodomi lygiai tie veiksmai, kuriuos sutartis leidžia.
 
-## 11. DI naudojimas, šaltiniai ir autoriaus indėlis
 
-**DI.** v0.1 modelio projektas, sutartis, testai, scenarijai ir šis README parengti su Claude (Anthropic, modelis Claude Opus 5.5) pagal užduoties aprašymą.
+### Rankiniai, su MetaMask
 
-**Autoriaus indėlis.** `[Aprašyti savais žodžiais: ką patikrinai, pakeitei, kokius sprendimus priėmei]`
+| # | Veiksmas | Laukiamas rezultatas | Rezultatas |
+|---|---|---|---|
+| 1 | Prijungti MetaMask, kai pasirinktas kitas tinklas | Rodomas įspėjimas, perjungus matomas `Hardhat Local (31337)` | 
+| 2 | #1 pateikia užklausą, #0 patvirtina, #1 patvirtina gavimą ir pažymi grąžinimą, #0 patvirtina grąžinimą | Būsena „Užbaigta“ |
+| 3 | #0 ir #1 atsiima pinigus | Abu gauna savo dalį, pranešimas apie priskirtą sumą dingsta |
+| 4 | #1 pateikia užklausą ir ją atšaukia | Būsena „Atšaukta“, visa suma priskirta nuomininkui |
+| 5 | Pretenzija, ginčas ir arbitro (#2) sprendimas | Užstatas padalijamas pagal sprendimą | `
+| 6 | Pakeisti paskyrą MetaMask, kai atidarytas nuomos puslapis | Paskyra ir galimi veiksmai atsinaujina | 
+| 7 | MetaMask lange atmesti transakciją | „Veiksmas atšauktas piniginėje. Niekas nepasikeitė.“
+| 8 | Su #3 įjungti neleistinus veiksmus ir bandyti patvirtinti užklausą | „Sutartis veiksmą atmetė: ši paskyra neturi teisės…“ |
 
-**Šaltiniai.** Užduoties aprašymas (VU, 2026). Naudotos bibliotekos išvardytos `package.json`. Kodas iš kitų projektų neperimtas.
 
 ## 12. Versijos
 
 - **v0.1** – modelis, sutartis, diegimas, testai
-- v0.2 – DApp su MetaMask (planuojama)
+- **v0.2** – DApp su MetaMask, papildyti testai
 - v0.3 – DI peržiūra ir palyginimas su v0.2 (planuojama)
