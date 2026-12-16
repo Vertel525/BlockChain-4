@@ -110,7 +110,7 @@ Sutartis pati savaime nepasileidžia. Pasibaigus terminui, savininkas arba nuomi
 
 ## 6. Ką sutartis užtikrina ir ko negali
 
-**Užtikrina:** veiksmą atlieka tik teisę turintis adresas ir tik tinkamoje būsenoje; savininkas negali pasiimti užstato be nuomininko sutikimo, arbitro sprendimo ar praėjusio termino; tų pačių lėšų neįmanoma atsiimti du kartus.
+**Užtikrina:** veiksmą atlieka tik teisę turintis adresas ir tik tinkamoje būsenoje; be nuomininko sutikimo, arbitro sprendimo ar praėjusio atsakymo termino savininkas iš užstato gauna tik mokestį už vėlavimą; tų pačių lėšų neįmanoma atsiimti du kartus.
 
 **Prielaidos ir apribojimai:**
 
@@ -155,7 +155,7 @@ Kiekvienas būsenos pokytis užregistruojamas įvykiu, pavyzdžiui, `RentalAppro
 
 ## 9. Paleidimas
 
-Reikia Node.js 22.13 ar naujesnės 22.x versijos (tikrinta su 22.23.5). Kitos versijos: Hardhat 3.25.0, Solidity 0.8.28, ethers 6.17.0.
+Reikia Node.js 22.13 ar naujesnės versijos (tikrinta su 22.23.5). Kitos versijos: Hardhat 3.25.0, Solidity 0.8.28, ethers 6.17.0.
 
 ```bash
 npm ci
