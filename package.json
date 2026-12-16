@@ -16,7 +16,9 @@
     "app": "vite app",
     "app:build": "vite build app",
     "time": "node scripts/time.js",
-    "rpc-count": "node scripts/rpc-count.js"
+    "rpc-count": "node scripts/rpc-count.js",
+    "gas:scenario": "hardhat run scripts/gas-scenario.js --network localhost",
+    "gas:report": "node scripts/gas-report.js"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "5.3.1",
