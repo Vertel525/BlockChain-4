@@ -2,7 +2,7 @@
 
 Blokų grandinių technologijos, 4-oji praktinė užduotis. **Versija: v0.1** (modelis, išmanioji sutartis, testai).
 
-Autorius (-iai): `[vardas pavardė, grupė]`
+Autorius (-iai): `Matas Vertelis`
 
 ## 1. Problema
 
