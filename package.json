@@ -1,0 +1,23 @@
+{
+  "name": "nuoma-su-uzstatu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Įrangos nuomos su užstatu išmanioji sutartis (Blokų grandinių technologijos, 4 užduotis)",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "compile": "hardhat build",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "demo:local": "hardhat run scripts/demo.js --network localhost"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox-mocha-ethers": "4.0.0",
+    "ethers": "6.17.0",
+    "hardhat": "3.25.0",
+    "solc": "0.8.28"
+  }
+}
