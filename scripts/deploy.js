@@ -1,5 +1,3 @@
-// Įdiegia RentalEscrow, paskelbia du pradinius daiktus ir įrašo adresą bei ABI
-// į deployments/localhost.json (šį failą v0.2 versijoje naudos DApp).
 import { mkdir, writeFile } from "node:fs/promises";
 import { artifacts, network } from "hardhat";
 

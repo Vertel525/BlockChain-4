@@ -1,4 +1,3 @@
-// Su jau įdiegta sutartimi atlieka pagrindinę eigą ir vieną neleistiną veiksmą.
 import { readFile } from "node:fs/promises";
 import { network } from "hardhat";
 
@@ -36,7 +35,6 @@ try {
   await escrow.connect(stranger).approveRequest.staticCall(rentalId);
   throw new Error("Pašalinis neturėjo galėti patvirtinti užklausos");
 } catch (error) {
-  // Per HTTP tinklą klaida ateina užkoduota, todėl pavadinimą iššifruojame pagal ABI.
   const name = error.data ? escrow.interface.parseError(error.data)?.name : undefined;
   if (name !== "NotAuthorized") throw error;
   console.log("Pašalinis:   approveRequest -> ATMESTA (NotAuthorized)");

@@ -22,7 +22,7 @@ const DAYS = 3n;
 const RENT = PRICE * DAYS;
 const TOTAL = RENT + DEPOSIT;
 const CLAIM = ethers.parseEther("0.2");
-const ID = 1n; // ir daikto, ir nuomos numeris
+const ID = 1n;
 
 describe("RentalEscrow", function () {
   async function listed() {
@@ -66,7 +66,6 @@ describe("RentalEscrow", function () {
   const passDeadline = async (escrow, extra = 0n) =>
     time.increaseTo((await escrow.getRental(ID)).deadline + extra + 1n);
 
-  // Kiekviena sutarties turima wei dalis turi turėti priskirtą paskirtį.
   async function expectSolvent(escrow) {
     const balance = await ethers.provider.getBalance(await escrow.getAddress());
     expect(balance).to.equal((await escrow.totalLocked()) + (await escrow.totalPending()));
@@ -172,7 +171,7 @@ describe("RentalEscrow", function () {
       const ctx = await loadFixture(active);
       await passDeadline(ctx.escrow, 5n * DAY);
       await ctx.escrow.connect(ctx.owner).confirmReturn(ID);
-      await expectPayout(ctx, RENT, DEPOSIT); // be mokesčio už vėlavimą
+      await expectPayout(ctx, RENT, DEPOSIT);
     });
   });
 
@@ -252,7 +251,7 @@ describe("RentalEscrow", function () {
       const ctx = await loadFixture(active);
       const { escrow, owner, renter } = ctx;
       const dueAt = (await escrow.getRental(ID)).deadline;
-      await time.setNextBlockTimestamp(dueAt + DAY + 1n); // prasidėjo antra vėlavimo diena
+      await time.setNextBlockTimestamp(dueAt + DAY + 1n);
       await escrow.connect(renter).declareReturn(ID);
       await escrow.connect(owner).confirmReturn(ID);
       await expectPayout(ctx, RENT + 2n * PRICE, DEPOSIT - 2n * PRICE);
@@ -343,7 +342,7 @@ describe("RentalEscrow", function () {
     it("pretenzija kartu su mokesčiu už vėlavimą neviršija užstato", async function () {
       const ctx = await loadFixture(active);
       const { escrow, owner, renter } = ctx;
-      await passDeadline(escrow); // viena pradėta vėlavimo diena
+      await passDeadline(escrow);
       await escrow.connect(renter).declareReturn(ID);
       await expect(escrow.connect(owner).openClaim(ID, DEPOSIT - PRICE + 1n, "Sugadinta"))
         .to.be.revertedWithCustomError(escrow, "InvalidInput");
@@ -361,7 +360,6 @@ describe("RentalEscrow", function () {
   });
 
   describe("Teisės ir veiksmų tvarka", function () {
-    // [būsena, funkcija, argumentai, kam leidžiama]
     const permissions = [
       [requested, "cancelRequest", [], ["renter"]],
       [requested, "rejectRequest", [], ["owner"]],

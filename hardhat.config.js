@@ -2,8 +2,6 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "hardhat/config";
 import hardhatToolboxMochaEthers from "@nomicfoundation/hardhat-toolbox-mocha-ethers";
 
-// Kompiliatorius imamas iš npm paketo `solc`, todėl jo versiją fiksuoja
-// package-lock.json ir kompiliuojant nieko papildomai siųstis nereikia.
 const compilerPath = fileURLToPath(
   new URL("./node_modules/solc/soljson.js", import.meta.url),
 );
