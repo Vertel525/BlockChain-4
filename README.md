@@ -344,7 +344,7 @@ Dalis radinių testų tikrina funkcijas, kurių v0.2 neturėjo, todėl 0 iš 8 r
 
 **Išvada.** Svarbiausia nauda – ištaisyta sutarties logika: daikto negrąžinęs nuomininkas mokesčio už vėlavimą nebeišvengia. Sąsaja aiškiau parodo, ko laukiama, ir mažiau apkrauna tinklą. Už tai sumokėta didesne sutartimi ir brangesniu `claimNotReturned`, nes jis papildomai įrašo mokestį. Ši funkcija kviečiama retai, todėl pabrangimas priimtinas. Riba lieka: arbitrui tylint, ginčytina užstato dalis grąžinama nuomininkui, net jei jis daikto negrąžino.
 
-**Autoriaus vertinimas.** `[Savais žodžiais: su kuriais sprendimais sutinki ir kodėl, ką patikrinai pats]`
+**Autoriaus vertinimas.** Pakeitimai logiški ir sąmoningi, prieš tai dalis funkcijų buvo netvarkingos, kurios gadina programos smooth veikima ir logiką. Pritaikyti realesni scenarijai dėl vėlavimų, pateikti funkcijos įvykdymo pranešimai, kurie nusako, kad veiksmas įvyko. 
 
 ### Kaip pakartoti
 
