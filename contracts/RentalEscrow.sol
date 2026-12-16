@@ -1,24 +1,17 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// @title Įrangos nuoma su užstatu
-/// @notice Sutartis saugo nuomos mokestį ir užstatą, kol nuoma užbaigiama,
-///         atšaukiama arba išsprendžiamas ginčas dėl žalos.
-/// @dev Lėšos dalyviams ne siunčiamos, o įrašomos į `pendingWithdrawals`;
-///      kiekvienas savo dalį pasiima pats, kviesdamas `withdraw`.
 contract RentalEscrow {
-    // ---------------------------------------------------------------- Tipai
-
     enum RentalState {
-        None, //           0: tokios nuomos nėra
-        Requested, //      1: nuomininkas sumokėjo, laukiama savininko sprendimo
-        Approved, //       2: savininkas patvirtino, laukiama daikto perdavimo
-        Active, //         3: nuomininkas patvirtino, kad daiktą gavo
-        ReturnDeclared, // 4: nuomininkas pažymėjo, kad daiktą grąžino
-        ClaimOpened, //    5: savininkas pareiškė pretenziją į užstatą
-        Disputed, //       6: nuomininkas pretenziją užginčijo, sprendžia arbitras
-        Completed, //      7: galutinė: lėšos paskirstytos
-        Cancelled //       8: galutinė: visa suma grąžinta nuomininkui
+        None,
+        Requested,
+        Approved,
+        Active,
+        ReturnDeclared,
+        ClaimOpened,
+        Disputed,
+        Completed,
+        Cancelled
     }
 
     struct Item {
@@ -28,7 +21,7 @@ contract RentalEscrow {
         uint16 maxDays;
         uint256 pricePerDay;
         uint256 deposit;
-        uint256 activeRentalId; // 0, kai daiktas laisvas
+        uint256 activeRentalId;
         string title;
     }
 
@@ -37,14 +30,12 @@ contract RentalEscrow {
         address renter;
         RentalState state;
         uint16 rentalDays;
-        uint64 deadline; // dabartinio etapo terminas; 0, kai etapas termino neturi
+        uint64 deadline;
         uint256 rent;
         uint256 deposit;
-        uint256 lateFee; // užstato dalis už vėlavimą
-        uint256 claimAmount; // savininko prašoma papildoma užstato dalis
+        uint256 lateFee;
+        uint256 claimAmount;
     }
-
-    // ------------------------------------------------------------ Konstantos
 
     uint64 public constant HANDOVER_PERIOD = 2 days;
     uint64 public constant RETURN_GRACE_PERIOD = 2 days;
@@ -53,10 +44,8 @@ contract RentalEscrow {
     uint64 public constant ARBITRATION_PERIOD = 7 days;
 
     uint16 public constant MAX_RENTAL_DAYS = 365;
-    uint256 public constant MAX_TITLE_LENGTH = 100; // baitais
-    uint256 public constant MAX_NOTE_LENGTH = 500; // baitais
-
-    // --------------------------------------------------------------- Duomenys
+    uint256 public constant MAX_TITLE_LENGTH = 100;
+    uint256 public constant MAX_NOTE_LENGTH = 500;
 
     uint256 public itemCount;
     uint256 public rentalCount;
@@ -64,15 +53,10 @@ contract RentalEscrow {
     mapping(uint256 itemId => Item) private _items;
     mapping(uint256 rentalId => Rental) private _rentals;
 
-    /// @notice Suma, kurią adresas gali atsiimti su `withdraw`.
     mapping(address account => uint256) public pendingWithdrawals;
 
-    /// @notice Nebaigtose nuomose užrakinta suma.
     uint256 public totalLocked;
-    /// @notice Dalyviams jau priskirta, bet dar neatsiimta suma.
     uint256 public totalPending;
-
-    // ---------------------------------------------------------------- Įvykiai
 
     event ItemListed(
         uint256 indexed itemId,
@@ -103,8 +87,6 @@ contract RentalEscrow {
     event RentalCancelled(uint256 indexed rentalId, address indexed by, uint256 refund);
     event Withdrawn(address indexed account, uint256 amount);
 
-    // ---------------------------------------------------------------- Klaidos
-
     error ItemNotFound(uint256 itemId);
     error RentalNotFound(uint256 rentalId);
     error NotAuthorized(address caller);
@@ -117,11 +99,6 @@ contract RentalEscrow {
     error NothingToWithdraw();
     error TransferFailed();
 
-    // --------------------------------------------------------------- Daiktai
-
-    /// @notice Paskelbia daiktą. Kvietėjas tampa jo savininku.
-    /// @dev Paskelbtos sąlygos nekeičiamos, kad nuomininkas mokėtų tiksliai
-    ///      už tai, ką matė. Norint kitų sąlygų, daiktas skelbiamas iš naujo.
     function listItem(
         string calldata title,
         uint256 pricePerDay,
@@ -151,8 +128,6 @@ contract RentalEscrow {
         emit ItemListed(itemId, msg.sender, arbiter, title, pricePerDay, deposit, maxDays);
     }
 
-    /// @notice Savininkas įjungia arba išjungia naujų užklausų priėmimą.
-    ///         Jau pradėtai nuomai tai įtakos neturi.
     function setItemListed(uint256 itemId, bool listed) external {
         Item storage item = _existingItem(itemId);
         if (msg.sender != item.owner) revert NotAuthorized(msg.sender);
@@ -162,9 +137,6 @@ contract RentalEscrow {
         emit ItemListingChanged(itemId, listed);
     }
 
-    // ------------------------------------------------- Pagrindinė nuomos eiga
-
-    /// @notice Nuomininkas pateikia užklausą ir sumoka tiksliai nuomą + užstatą.
     function requestRental(uint256 itemId, uint16 rentalDays)
         external
         payable
@@ -197,7 +169,6 @@ contract RentalEscrow {
         emit RentalRequested(rentalId, itemId, msg.sender, rentalDays, rent, deposit);
     }
 
-    /// @notice Nuomininkas atšaukia užklausą, kol savininkas jos nepatvirtino.
     function cancelRequest(uint256 rentalId) external {
         Rental storage rental = _existingRental(rentalId);
         _onlyRenter(rental);
@@ -205,7 +176,6 @@ contract RentalEscrow {
         _cancel(rentalId, rental);
     }
 
-    /// @notice Savininkas atmeta užklausą.
     function rejectRequest(uint256 rentalId) external {
         Rental storage rental = _existingRental(rentalId);
         _onlyOwner(rental);
@@ -213,7 +183,6 @@ contract RentalEscrow {
         _cancel(rentalId, rental);
     }
 
-    /// @notice Savininkas patvirtina užklausą ir įsipareigoja perduoti daiktą.
     function approveRequest(uint256 rentalId) external {
         Rental storage rental = _existingRental(rentalId);
         _onlyOwner(rental);
@@ -224,7 +193,6 @@ contract RentalEscrow {
         emit RentalApproved(rentalId, rental.deadline);
     }
 
-    /// @notice Nuomininkas patvirtina, kad daiktą gavo. Nuo čia skaičiuojamas nuomos laikas.
     function confirmPickup(uint256 rentalId) external {
         Rental storage rental = _existingRental(rentalId);
         _onlyRenter(rental);
@@ -236,8 +204,6 @@ contract RentalEscrow {
         emit PickupConfirmed(rentalId, rental.deadline);
     }
 
-    /// @notice Nuomininkas pažymi, kad daiktą grąžino. Čia užfiksuojamas
-    ///         mokestis už vėlavimą, tad savininkas delsdamas jo nepadidins.
     function declareReturn(uint256 rentalId) external {
         Rental storage rental = _existingRental(rentalId);
         _onlyRenter(rental);
@@ -249,9 +215,6 @@ contract RentalEscrow {
         emit ReturnDeclared(rentalId, rental.lateFee, rental.deadline);
     }
 
-    /// @notice Savininkas patvirtina, kad daiktą atgavo tvarkingą, ir užbaigia nuomą.
-    /// @dev Leidžiama ir iš `Active`, jei nuomininkas pamiršo pažymėti grąžinimą.
-    ///      Tada mokestis už vėlavimą netaikomas, nes jo laiką pasirinktų savininkas.
     function confirmReturn(uint256 rentalId) external {
         Rental storage rental = _existingRental(rentalId);
         _onlyOwner(rental);
@@ -261,10 +224,6 @@ contract RentalEscrow {
         _complete(rentalId, rental, rental.lateFee);
     }
 
-    // --------------------------------------------------- Pretenzijos ir ginčai
-
-    /// @notice Savininkas per apžiūros laiką pareiškia pretenziją dėl žalos.
-    /// @param amount Prašoma užstato dalis, neįskaitant mokesčio už vėlavimą.
     function openClaim(uint256 rentalId, uint256 amount, string calldata reason) external {
         Rental storage rental = _existingRental(rentalId);
         _onlyOwner(rental);
@@ -275,8 +234,6 @@ contract RentalEscrow {
         _openClaim(rentalId, rental, amount, reason);
     }
 
-    /// @notice Savininkas pareiškia pretenziją į visą užstatą, kai daiktas
-    ///         negrąžintas praėjus nuomos terminui ir papildomoms dienoms.
     function claimNotReturned(uint256 rentalId, string calldata reason) external {
         Rental storage rental = _existingRental(rentalId);
         _onlyOwner(rental);
@@ -287,7 +244,6 @@ contract RentalEscrow {
         _openClaim(rentalId, rental, rental.deposit, reason);
     }
 
-    /// @notice Nuomininkas sutinka su pretenzija.
     function acceptClaim(uint256 rentalId) external {
         Rental storage rental = _existingRental(rentalId);
         _onlyRenter(rental);
@@ -295,7 +251,6 @@ contract RentalEscrow {
         _complete(rentalId, rental, rental.lateFee + rental.claimAmount);
     }
 
-    /// @notice Nuomininkas ginčija pretenziją; sprendimą priims arbitras.
     function disputeClaim(uint256 rentalId, string calldata response) external {
         Rental storage rental = _existingRental(rentalId);
         _onlyRenter(rental);
@@ -308,7 +263,6 @@ contract RentalEscrow {
         emit ClaimDisputed(rentalId, response, rental.deadline);
     }
 
-    /// @notice Arbitras nustato, kiek iš prašomos sumos atitenka savininkui.
     function resolveDispute(uint256 rentalId, uint256 awardedToOwner) external {
         Rental storage rental = _existingRental(rentalId);
         if (msg.sender != _items[rental.itemId].arbiter) revert NotAuthorized(msg.sender);
@@ -320,12 +274,6 @@ contract RentalEscrow {
         _complete(rentalId, rental, rental.lateFee + awardedToOwner);
     }
 
-    /// @notice Pasibaigus etapo terminui, savininkas arba nuomininkas užbaigia
-    ///         procesą, jei kita šalis arba arbitras nieko nedarė.
-    /// @dev Approved       -> daiktas neperduotas: visa suma nuomininkui;
-    ///      ReturnDeclared -> pretenzijos nėra: įprastas užbaigimas;
-    ///      ClaimOpened    -> nuomininkas neatsakė: pretenzija patenkinama;
-    ///      Disputed       -> arbitras nesprendė: pretenzija laikoma neįrodyta.
     function finalizeExpired(uint256 rentalId) external {
         Rental storage rental = _existingRental(rentalId);
         if (msg.sender != rental.renter && msg.sender != _items[rental.itemId].owner) {
@@ -348,11 +296,6 @@ contract RentalEscrow {
         }
     }
 
-    // ------------------------------------------------------------------ Lėšos
-
-    /// @notice Išmoka kvietėjui visą jam priskirtą sumą.
-    /// @dev Likutis nunulinamas prieš pervedimą, todėl pakartotinis įėjimas
-    ///      (reentrancy) antrą kartą nieko negaus.
     function withdraw() external {
         uint256 amount = pendingWithdrawals[msg.sender];
         if (amount == 0) revert NothingToWithdraw();
@@ -365,8 +308,6 @@ contract RentalEscrow {
         if (!success) revert TransferFailed();
     }
 
-    // -------------------------------------------------------------- Skaitymas
-
     function getItem(uint256 itemId) external view returns (Item memory) {
         return _existingItem(itemId);
     }
@@ -375,14 +316,11 @@ contract RentalEscrow {
         return _existingRental(rentalId);
     }
 
-    /// @notice Kiek wei reikia siųsti su `requestRental`.
     function quote(uint256 itemId, uint16 rentalDays) external view returns (uint256) {
         Item storage item = _existingItem(itemId);
         if (rentalDays == 0 || rentalDays > item.maxDays) revert InvalidInput("rentalDays");
         return item.pricePerDay * rentalDays + item.deposit;
     }
-
-    // ------------------------------------------------------ Vidinės funkcijos
 
     function _existingItem(uint256 itemId) private view returns (Item storage item) {
         item = _items[itemId];
@@ -419,8 +357,6 @@ contract RentalEscrow {
         return uint64(block.timestamp) + period;
     }
 
-    /// @dev Kiekviena pradėta vėlavimo diena kainuoja dienos nuomos kainą,
-    ///      bet iš viso ne daugiau nei užstatas.
     function _lateFee(Rental storage rental) private view returns (uint256) {
         if (block.timestamp <= rental.deadline) return 0;
         uint256 lateDays = (block.timestamp - rental.deadline + 1 days - 1) / 1 days;
@@ -441,7 +377,6 @@ contract RentalEscrow {
         emit ClaimOpened(rentalId, amount, reason, rental.deadline);
     }
 
-    /// @dev Nuomos mokestis visada tenka savininkui, dalijamas tik užstatas.
     function _complete(uint256 rentalId, Rental storage rental, uint256 depositToOwner) private {
         uint256 ownerAmount = rental.rent + depositToOwner;
         uint256 renterAmount = rental.deposit - depositToOwner;
