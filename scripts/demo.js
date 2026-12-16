@@ -10,7 +10,7 @@ const DAYS = 3n;
 
 const { ethers } = await network.create();
 const { address } = JSON.parse(
-  await readFile(new URL("../deployments/localhost.json", import.meta.url), "utf8"),
+  await readFile(new URL("../app/public/deployment.json", import.meta.url), "utf8"),
 );
 if ((await ethers.provider.getCode(address)) === "0x") {
   throw new Error("Šiuo adresu sutarties nėra. Pirmiausia paleisk: npm run deploy:local");

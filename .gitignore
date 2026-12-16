@@ -3,7 +3,8 @@ artifacts/
 cache/
 types/
 coverage/
-deployments/
+app/public/deployment.json
+dist/
 .env
 .env.*
 *.log

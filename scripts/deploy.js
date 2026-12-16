@@ -28,11 +28,20 @@ for (const [title, pricePerDay, deposit, maxDays] of items) {
 
 const address = await escrow.getAddress();
 const { abi } = await artifacts.readArtifact("RentalEscrow");
-const directory = new URL("../deployments/", import.meta.url);
+const { blockNumber } = await escrow.deploymentTransaction().wait();
+const deployment = {
+  chainId: Number(chainId),
+  chainName: "Hardhat Local",
+  rpcUrl: "http://127.0.0.1:8545",
+  address,
+  deployBlock: blockNumber,
+  abi,
+};
+const directory = new URL("../app/public/", import.meta.url);
 await mkdir(directory, { recursive: true });
 await writeFile(
-  new URL("localhost.json", directory),
-  JSON.stringify({ chainId: Number(chainId), address, abi }, null, 2) + "\n",
+  new URL("deployment.json", directory),
+  JSON.stringify(deployment, null, 2) + "\n",
 );
 
 console.log(`RentalEscrow adresas: ${address}`);
