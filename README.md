@@ -1,6 +1,6 @@
 # Įrangos nuoma su užstatu
 
-Blokų grandinių technologijos, 4-oji praktinė užduotis. **Versija: v0.2** (išmanioji sutartis, DApp su MetaMask, testai).
+Blokų grandinių technologijos, 4-oji praktinė užduotis. **Versija: v0.3** (išmanioji sutartis, DApp su MetaMask, testai, DI peržiūra).
 
 Autorius (-iai): Matas Vertelis
 
@@ -14,7 +14,7 @@ Sutartis `RentalEscrow` nuomos mokestį ir užstatą laiko pati. Pinigai paskirs
 
 | Dalyvis | Ką gali daryti |
 |---|---|
-| **Savininkas** | Skelbti daiktą, stabdyti skelbimą, patvirtinti ar atmesti užklausą, patvirtinti grąžinimą, pareikšti pretenziją |
+| **Savininkas** | Skelbti daiktą, stabdyti skelbimą, patvirtinti ar atmesti užklausą, patvirtinti grąžinimą, pareikšti ar atšaukti pretenziją |
 | **Nuomininkas** | Pateikti ir apmokėti užklausą, ją atšaukti iki patvirtinimo, patvirtinti gavimą, pažymėti grąžinimą, priimti ar ginčyti pretenziją |
 | **Arbitras** | Tik išspręsti ginčą: paskirti savininkui nuo 0 iki visos jo prašomos sumos |
 | **Bet kas kitas** | Skaityti duomenis, paskelbti savo daiktą arba išsinuomoti laisvą |
@@ -81,8 +81,8 @@ sequenceDiagram
 | `Approved` | Patvirtinta, laukiama perdavimo | `confirmPickup`; po termino `finalizeExpired` |
 | `Active` | Daiktas pas nuomininką | `declareReturn`, `confirmReturn`; gerokai pavėlavus `claimNotReturned` |
 | `ReturnDeclared` | Savininkas apžiūri daiktą | `confirmReturn`, `openClaim`; po termino `finalizeExpired` |
-| `ClaimOpened` | Laukiama nuomininko atsakymo | `acceptClaim`, `disputeClaim`; po termino `finalizeExpired` |
-| `Disputed` | Laukiama arbitro | `resolveDispute`; po termino `finalizeExpired` |
+| `ClaimOpened` | Laukiama nuomininko atsakymo | `acceptClaim`, `disputeClaim`, `cancelClaim`; po termino `finalizeExpired` |
+| `Disputed` | Laukiama arbitro | `resolveDispute`, `cancelClaim`; po termino `finalizeExpired` |
 | `Completed` | **Galutinė**, lėšos paskirstytos | – |
 | `Cancelled` | **Galutinė**, viskas grąžinta nuomininkui | – |
 
@@ -91,7 +91,7 @@ sequenceDiagram
 - **Mokėjimas.** Priimama tik tiksli suma: `kaina už dieną × dienos + užstatas`. Visos sumos skaičiuojamos sveikaisiais wei.
 - **Sąlygos.** Paskelbto daikto kaina, užstatas ir arbitras nekeičiami. Vienas daiktas vienu metu gali turėti tik vieną nebaigtą nuomą.
 - **Vėlavimas.** Už kiekvieną pradėtą dieną iš užstato išskaičiuojama dienos kaina, bet ne daugiau nei visas užstatas. Suma užfiksuojama per `declareReturn`, todėl savininkas delsdamas jos nepadidins.
-- **Pretenzija.** Kartu su mokesčiu už vėlavimą ji negali viršyti užstato. Arbitras negali skirti daugiau, nei prašyta.
+- **Pretenzija.** Kartu su mokesčiu už vėlavimą ji negali viršyti užstato. Arbitras negali skirti daugiau, nei prašyta. Kol ginčas neišspręstas, savininkas pretenziją gali atšaukti (`cancelClaim`).
 - **Paskirstymas.** Nuomos mokestis tenka savininkui. Dalijamas tik užstatas.
 - **Apskaita.** Įprastai sutarties balansas lygus `totalLocked + totalPending`. Tai tikrina testai.
 
@@ -101,7 +101,7 @@ sequenceDiagram
 |---|---|---|
 | Savininkas neatsako į užklausą | nėra | Nuomininkas bet kada kviečia `cancelRequest` |
 | Daiktas neperduotas arba gavimas nepatvirtintas | 2 d. | Visa suma nuomininkui |
-| Nuomininkas negrąžina daikto | nuomos pabaiga + 2 d. | Savininkas gali pretenduoti į visą užstatą |
+| Nuomininkas negrąžina daikto | nuomos pabaiga + 2 d. | Savininkui iškart priskiriamas 2 dienų mokestis už vėlavimą, į likusią užstato dalį jis gali pretenduoti |
 | Savininkas neapžiūri grąžinto daikto | 2 d. | Užstatas (be mokesčio už vėlavimą) nuomininkui |
 | Nuomininkas neatsako į pretenziją | 3 d. | Pretenzija patenkinama |
 | Arbitras nesprendžia ginčo | 7 d. | Pretenzija laikoma neįrodyta, užstatas (be mokesčio už vėlavimą) nuomininkui |
@@ -114,6 +114,7 @@ Sutartis pati savaime nepasileidžia. Pasibaigus terminui, savininkas arba nuomi
 
 **Prielaidos ir apribojimai:**
 
+- Jei nuomininkas daiktą grąžino, bet nepažymėjo `declareReturn` ir praleido papildomas 2 dienas, šių dienų mokesčio jis nebegali ginčyti.
 - Sutartis nemato fizinio pasaulio. Ji nežino, ar daiktas tikrai perduotas, grąžintas ar sugadintas, ir remiasi dalyvių patvirtinimais.
 - Savininkas turi atiduoti daiktą tik nuomininkui patvirtinus `confirmPickup`. Kitaip nuomininkas gali daiktą pasiimti, gavimo nepatvirtinti ir po dviejų dienų atgauti visą sumą.
 - Arbitru pasitikima. Jį parenka savininkas, todėl nuomininkas prieš mokėdamas turi įvertinti, ar jis nešališkas. Arbitro darbas neapmokamas.
@@ -147,7 +148,7 @@ Sutartis pati savaime nepasileidžia. Pasibaigus terminui, savininkas arba nuomi
 | Tarpiniai veiksmai | `approveRequest`, `confirmPickup`, `declareReturn` |
 | Užbaigimas | `confirmReturn`, `withdraw` |
 | Atšaukimas | `cancelRequest`, `rejectRequest` |
-| Pretenzijos | `openClaim`, `claimNotReturned`, `acceptClaim`, `disputeClaim`, `resolveDispute` |
+| Pretenzijos | `openClaim`, `claimNotReturned`, `cancelClaim`, `acceptClaim`, `disputeClaim`, `resolveDispute` |
 | Neveikimas | `finalizeExpired` |
 | Skaitymas | `getItem`, `getRental`, `quote`, `pendingWithdrawals`, `itemCount`, `rentalCount`, `totalLocked`, `totalPending` |
 
@@ -232,6 +233,7 @@ Sutartį be naršyklės galima patikrinti komanda `npm run demo:local`.
 | Patvirtinti grąžinimą | Savininkas | `confirmReturn` |
 | Pareikšti pretenziją | Savininkas | `openClaim` |
 | Pranešti, kad negrąžinta | Savininkas | `claimNotReturned` |
+| Atšaukti pretenziją | Savininkas | `cancelClaim` |
 | Sutikti su pretenzija / Ginčyti pretenziją | Nuomininkas | `acceptClaim` / `disputeClaim` |
 | Priimti sprendimą | Arbitras | `resolveDispute` |
 | Užbaigti pasibaigus terminui | Savininkas arba nuomininkas | `finalizeExpired` |
@@ -274,7 +276,7 @@ Sutartis atmeta pašalinės paskyros veiksmą:
 
 ### Automatiniai
 
-`npm test` paleidžia 54 testus, visi sėkmingi. Jie apima:
+`npm test` paleidžia 62 testus, visi sėkmingi. Jie apima:
 
 - sėkmingą eigą nuo užklausos iki lėšų atsiėmimo;
 - atšaukimą, atmetimą ir visus `finalizeExpired` atvejus;
@@ -282,7 +284,8 @@ Sutartis atmeta pašalinės paskyros veiksmą:
 - kiekvienos nuomos funkcijos teises, bandant ją kviesti visais neleistinais vaidmenimis;
 - netinkamus duomenis, veiksmų tvarką ir pakartotinius veiksmus;
 - lėšų apskaitą, dvigubą atsiėmimą, pakartotinį įėjimą (reentrancy) ir gavėją, kuris nepriima ETH;
-- sąsajos ir sutarties atitikimą: kiekvienoje būsenoje kiekvienam vaidmeniui rodomi lygiai tie veiksmai, kuriuos sutartis leidžia.
+- sąsajos ir sutarties atitikimą: kiekvienoje būsenoje kiekvienam vaidmeniui rodomi lygiai tie veiksmai, kuriuos sutartis leidžia;
+- DI peržiūros radinius (`test/ReviewFindings.js`).
 
 
 ### Rankiniai, su MetaMask
@@ -303,4 +306,4 @@ Sutartis atmeta pašalinės paskyros veiksmą:
 
 - **v0.1** – modelis, sutartis, diegimas, testai
 - **v0.2** – DApp su MetaMask, papildyti testai
-- v0.3 – DI peržiūra ir palyginimas su v0.2 (planuojama)
+- **v0.3** – DI peržiūra, pataisymai ir palyginimas su v0.2
