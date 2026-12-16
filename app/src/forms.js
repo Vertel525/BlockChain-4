@@ -117,12 +117,19 @@ export const actionForms = {
       { name: "reason", label: "Kas nutiko", multiline: true, parse: text("kas nutiko", MAX_NOTE_LENGTH) },
     ],
   }),
-  claimNotReturned: (rental) => openForm({
-    title: "Pranešti, kad negrąžinta",
-    intro: `Bus prašoma viso užstato: ${eth(rental.deposit)}. Tekstas bus viešas.`,
-    submitLabel: "Pranešti, kad negrąžinta",
-    fields: [{ name: "reason", label: "Paaiškinimas", multiline: true, parse: text("paaiškinimas", MAX_NOTE_LENGTH) }],
-  }),
+  claimNotReturned: (rental) => {
+    const fee = (rental.rent / BigInt(rental.rentalDays)) * 2n;
+    const lateFee = fee > rental.deposit ? rental.deposit : fee;
+    const remaining = rental.deposit - lateFee;
+    return openForm({
+      title: "Pranešti, kad negrąžinta",
+      intro: remaining > 0n
+        ? `Iš užstato tau iškart priskiriama ${eth(lateFee)} už 2 vėlavimo dienas. Likę ${eth(remaining)} taps pretenzija. Tekstas bus viešas.`
+        : `Mokestis už vėlavimą lygus visam užstatui (${eth(lateFee)}), todėl nuoma bus užbaigta iškart.`,
+      submitLabel: "Pranešti, kad negrąžinta",
+      fields: [{ name: "reason", label: "Paaiškinimas", multiline: true, parse: text("paaiškinimas", MAX_NOTE_LENGTH) }],
+    });
+  },
   disputeClaim: () => openForm({
     title: "Ginčyti pretenziją",
     intro: "Paaiškinimą matys arbitras ir visi kiti, asmens duomenų nerašyk.",

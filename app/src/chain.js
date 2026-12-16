@@ -7,6 +7,7 @@ const HISTORY_EVENTS = [
   "PickupConfirmed",
   "ReturnDeclared",
   "ClaimOpened",
+  "ClaimCancelled",
   "ClaimDisputed",
   "DisputeResolved",
   "RentalCompleted",
@@ -28,6 +29,9 @@ export function createReader({ rpcUrl, chainId, address, abi, deployBlock }) {
   const provider = new JsonRpcProvider(rpcUrl, chainId, { staticNetwork: true, cacheTimeout: -1 });
   const contract = new Contract(address, abi, provider);
   const blockTimes = new Map();
+  let latestHash = null;
+  let dataCache = { key: null };
+  let historyCache = { key: null };
 
   async function readItem(id) {
     const item = await contract.getItem(id);
@@ -61,19 +65,31 @@ export function createReader({ rpcUrl, chainId, address, abi, deployBlock }) {
   }
 
   async function read(account) {
-    let code;
+    let latest;
+    let pendingBlock;
     try {
-      code = await provider.getCode(address);
+      [latest, pendingBlock] = await Promise.all(
+        ["latest", "pending"].map((tag) => provider.send("eth_getBlockByNumber", [tag, false])),
+      );
     } catch {
       throw userError("Nepavyksta pasiekti tinklo. Terminale paleisk „npm run node“.");
     }
+    const key = `${latest.hash}:${account}`;
+    if (dataCache.key !== key) {
+      dataCache = { key, data: await readData(account) };
+    }
+    latestHash = latest.hash;
+    return { ...dataCache.data, now: BigInt(pendingBlock.timestamp) };
+  }
+
+  async function readData(account) {
+    const code = await provider.getCode(address);
     if (code === "0x") {
       throw userError("Šiame tinkle sutarties nėra. Terminale paleisk „npm run deploy:local“ ir atnaujink puslapį.");
     }
-    const [itemCount, rentalCount, block, pending, balance] = await Promise.all([
+    const [itemCount, rentalCount, pending, balance] = await Promise.all([
       contract.itemCount(),
       contract.rentalCount(),
-      provider.send("eth_getBlockByNumber", ["pending", false]),
       account ? contract.pendingWithdrawals(account) : 0n,
       account ? provider.getBalance(account) : 0n,
     ]);
@@ -81,7 +97,7 @@ export function createReader({ rpcUrl, chainId, address, abi, deployBlock }) {
       Promise.all(range(itemCount).map(readItem)),
       Promise.all(range(rentalCount).map(readRental)),
     ]);
-    return { items, rentals, pending, balance, now: BigInt(block.timestamp) };
+    return { items, rentals, pending, balance };
   }
 
   async function timeOf(blockNumber) {
@@ -92,6 +108,14 @@ export function createReader({ rpcUrl, chainId, address, abi, deployBlock }) {
   }
 
   async function history(rentalId) {
+    const key = `${latestHash}:${rentalId}`;
+    if (historyCache.key !== key) {
+      historyCache = { key, events: await readHistory(rentalId) };
+    }
+    return historyCache.events;
+  }
+
+  async function readHistory(rentalId) {
     const signatures = HISTORY_EVENTS.map((name) => contract.interface.getEvent(name).topicHash);
     const logs = await provider.getLogs({
       address,

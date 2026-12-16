@@ -1,6 +1,6 @@
 {
   "name": "nuoma-su-uzstatu",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Įrangos nuomos su užstatu DApp (Blokų grandinių technologijos, 4 užduotis)",
@@ -15,7 +15,8 @@
     "demo:local": "hardhat run scripts/demo.js --network localhost",
     "app": "vite app",
     "app:build": "vite build app",
-    "time": "node scripts/time.js"
+    "time": "node scripts/time.js",
+    "rpc-count": "node scripts/rpc-count.js"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "5.3.1",

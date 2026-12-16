@@ -2,7 +2,7 @@ import { h } from "./dom.js";
 import { dateTime, days, eth, sameAddress, shortAddress, timeLeft } from "./format.js";
 import {
   ACTIONS, ROLE_LABELS, STATE_LABELS, State,
-  availableActions, canRequest, isExpired, nextStep, roleOf,
+  availableActions, canRequest, nextStep, roleOf, waitingRole,
 } from "./rules.js";
 
 const STATE_TONES = { 5: "alert", 6: "alert", 7: "done", 8: "muted" };
@@ -100,7 +100,7 @@ export function rentalsView({ wallet, snapshot }) {
   for (const rental of [...snapshot.rentals].reverse()) {
     const item = snapshot.items[Number(rental.itemId) - 1];
     const role = roleOf(item, rental, account);
-    const key = !role ? "other" : availableActions(item, rental, account, snapshot.now).length ? "act" : "mine";
+    const key = !role ? "other" : availableActions(item, rental, account, snapshot.now).some(({ optional }) => !optional) ? "act" : "mine";
     groups[key].push({ rental, item, role });
   }
   const section = (title, rows) => rows.length > 0 && h("section", {},
@@ -156,11 +156,21 @@ const HISTORY = {
   PickupConfirmed: () => ["Daiktas gautas"],
   ReturnDeclared: (a) => ["Pažymėta, kad grąžinta", a.lateFee > 0n && `Už vėlavimą išskaičiuota ${eth(a.lateFee)}.`],
   ClaimOpened: (a) => [`Pretenzija: ${eth(a.amount)}`, `„${a.reason}“`],
+  ClaimCancelled: () => ["Savininkas atšaukė pretenziją"],
   ClaimDisputed: (a) => ["Pretenzija užginčyta", `„${a.response}“`],
   DisputeResolved: (a) => ["Arbitro sprendimas", `Savininkui skirta ${eth(a.awardedToOwner)} iš prašytos sumos.`],
   RentalCompleted: () => ["Nuoma užbaigta"],
   RentalCancelled: (a) => ["Nuoma atšaukta", `Nuomininkui grąžinta ${eth(a.refund)}.`],
 };
+
+function waitingHint(item, rental, role, now) {
+  const waiting = waitingRole(rental, now);
+  if (!waiting) return "Nuomą užbaigti dabar gali savininkas arba nuomininkas.";
+  const address = { owner: item.owner, renter: rental.renter, arbiter: item.arbiter }[waiting];
+  const turn = `Dabar veiksmą turi atlikti ${ROLE_LABELS[waiting].toLowerCase()} (${shortAddress(address)}).`;
+  const early = role === "arbiter" && rental.state < State.Disputed;
+  return early ? `${turn} Arbitras sprendžia tik tada, kai nuomininkas užginčija pretenziją.` : turn;
+}
 
 export function rentalView({ wallet, snapshot, history, route, testMode, busy }, on) {
   const rental = snapshot.rentals[Number(route.id) - 1];
@@ -176,8 +186,10 @@ export function rentalView({ wallet, snapshot, history, route, testMode, busy },
 
   let actionHint = null;
   if (!account) actionHint = "Prijunk MetaMask, kad matytum savo veiksmus.";
-  else if (!shown.length && !role) actionHint = "Ši paskyra nuomoje nedalyvauja.";
-  else if (!shown.length && rental.state < State.Completed) actionHint = "Dabar tavo veiksmo nereikia.";
+  else if (rental.state < State.Completed && !allowed.some(({ optional }) => !optional)) {
+    actionHint = [!role && "Ši paskyra nuomoje nedalyvauja.", waitingHint(item, rental, role, snapshot.now)]
+      .filter(Boolean).join(" ");
+  } else if (!role) actionHint = "Ši paskyra nuomoje nedalyvauja.";
 
   return [
     h("a", { class: "back", href: "#/nuomos" }, "Visos nuomos"),

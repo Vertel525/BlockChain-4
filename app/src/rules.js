@@ -52,6 +52,14 @@ export const ACTIONS = [
     secondary: true,
     when: (rental, now) => now > rental.deadline + RETURN_GRACE_PERIOD,
   },
+  {
+    name: "cancelClaim",
+    label: "Atšaukti pretenziją",
+    roles: ["owner"],
+    states: [State.ClaimOpened, State.Disputed],
+    secondary: true,
+    optional: true,
+  },
   { name: "acceptClaim", label: "Sutikti su pretenzija", roles: ["renter"], states: [State.ClaimOpened] },
   { name: "disputeClaim", label: "Ginčyti pretenziją", roles: ["renter"], states: [State.ClaimOpened], secondary: true, when: inTime },
   { name: "resolveDispute", label: "Priimti sprendimą", roles: ["arbiter"], states: [State.Disputed], when: inTime },
@@ -75,6 +83,19 @@ export function availableActions(item, rental, account, now) {
       action.states.includes(rental.state) &&
       (!action.when || action.when(rental, now)),
   );
+}
+
+const WAITING_ROLES = {
+  [State.Requested]: "owner",
+  [State.Approved]: "renter",
+  [State.Active]: "renter",
+  [State.ReturnDeclared]: "owner",
+  [State.ClaimOpened]: "renter",
+  [State.Disputed]: "arbiter",
+};
+
+export function waitingRole(rental, now) {
+  return isExpired(rental, now) ? null : WAITING_ROLES[rental.state] ?? null;
 }
 
 export function canRequest(item, account) {
